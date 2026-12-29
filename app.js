@@ -97,6 +97,7 @@ document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e =
 }));
 
 // ---------- log food ----------
+let source = ''; const setSource = s => { source = s; };
 let mode = 'log', basis = 'serv', serv = { g: 0, txt: '' };
 function openLog(food, m = 'log') {
   mode = m;
@@ -106,7 +107,7 @@ function openLog(food, m = 'log') {
   $('qName').value = food ? food.name : '';
   $('qNext').checked = $('qSave').checked = false;
   $('results').hidden = true; searchId++;
-  resetLookup();
+  resetLookup(); setSource('');
   fill(food || { basis: 'serv' });
   $('mealsDlg').close(); if (!$('logDlg').open) $('logDlg').showModal();
   $('logDlg').scrollTop = 0;
@@ -120,8 +121,8 @@ function fill(f) {
 function showBasis() {
   document.querySelectorAll('[data-basis]').forEach(b => b.setAttribute('aria-pressed', b.dataset.basis === basis));
   $('amtLbl').textContent = basis === '100g' ? 'Grams eaten or prepped' : 'Servings eaten or prepped';
-  $('servNote').hidden = !serv.g;
-  $('servNote').textContent = serv.g ? `1 serving = ${r1(serv.g)} g${serv.txt ? ` (${serv.txt})` : ''}` : '';
+  $('servNote').hidden = !serv.g && !source;
+  $('servNote').textContent = [serv.g ? `1 serving = ${r1(serv.g)} g${serv.txt ? ` (${serv.txt})` : ''}.` : '', source].filter(Boolean).join(' ');
   preview();
 }
 const vals = () => Object.fromEntries(MAC.map(k => [k, num($(INPUT[k]).value)]));
@@ -161,7 +162,7 @@ $('logForm').addEventListener('submit', e => {
 
 // ---------- food lookup (USDA FoodData Central) ----------
 let searchId = 0, found = [];
-const resetLookup = () => { $('lookup').disabled = false; $('lookup').textContent = 'Look up nutrition'; };
+const resetLookup = () => { $('lookup').disabled = $('scan').disabled = false; $('lookup').textContent = 'Look up nutrition'; };
 // USDA search values are per 100 g (or 100 ml).
 function toFood(f) {
   const get = (...ids) => { for (const id of ids) { const n = (f.foodNutrients || []).find(x => x.nutrientId === id); if (n && n.value != null) return num(n.value); } return null; };
@@ -175,16 +176,16 @@ function toFood(f) {
   return out;
 }
 const tidy = s => { s = String(s || '').trim(); return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s(])[a-z]/g, c => c.toUpperCase()) : s; };
-async function usda(query, types, all) {
+async function usda(query, types, all, keep = () => true) {
   const q = new URLSearchParams({ api_key: state.settings.key || 'DEMO_KEY', query, dataType: types, pageSize: 12, requireAllWords: all });
   const res = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?' + q, { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
   if (!res.ok) throw Object.assign(new Error('lookup'), { status: res.status });
-  return ((await res.json()).foods || []).map(toFood).filter(Boolean);
+  return ((await res.json()).foods || []).filter(keep).map(toFood).filter(Boolean);
 }
 async function lookup() {
   const q = $('qName').value.trim(); if (!q) return toast('Enter a food name first');
   const id = ++searchId, box = $('results');
-  $('lookup').disabled = true; $('lookup').textContent = 'Looking up…';
+  $('lookup').disabled = $('scan').disabled = true; $('lookup').textContent = 'Looking up…';
   let msg = '';
   try {
     const both = async all => (await Promise.all([usda(q, 'Foundation,SR Legacy,Survey (FNDDS)', all), usda(q, 'Branded', all)])).flat();
@@ -207,10 +208,107 @@ async function lookup() {
 $('lookup').onclick = lookup;
 $('results').addEventListener('click', e => {
   const b = e.target.closest('[data-res]'); if (!b) return;
-  const f = found[b.dataset.res];
-  $('qName').value = (f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? f.brand + ' ' : '') + f.name;
-  fill(f); $('results').hidden = true;
+  useFood(found[b.dataset.res], '');
 });
+function useFood(f, from) {
+  $('qName').value = (f.brand && !f.name.toLowerCase().includes(f.brand.toLowerCase()) ? f.brand + ' ' : '') + f.name;
+  setSource(from); fill(f); $('results').hidden = true;
+}
+
+// ---------- barcode scan ----------
+let stream = null, scanRun = 0, reader = null;
+const FORMATS = ['EAN13', 'EAN8', 'UPCA', 'UPCE'];
+function loadReader() { // about 1 MB, so it only loads the first time you scan
+  return reader ||= new Promise((ok, no) => {
+    const s = document.createElement('script'); s.src = 'zxing.js'; s.onload = ok; s.onerror = no; document.head.append(s);
+  }).then(() => ZXingWASM.prepareZXingModule({ overrides: { locateFile: (p, pre) => p.endsWith('.wasm') ? new URL('zxing_reader.wasm', document.baseURI).href : pre + p }, fireImmediately: true }))
+    .catch(e => { reader = null; throw e; });
+}
+function stopCam() {
+  scanRun++; if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; $('video').srcObject = null;
+}
+async function openScan() {
+  $('code').value = ''; $('cam').hidden = false; $('scanMsg').textContent = 'Starting the camera…';
+  if (!$('scanDlg').open) $('scanDlg').showModal();
+  stopCam(); const run = scanRun;
+  let step = 'camera';
+  try {
+    if (!navigator.mediaDevices) throw 0;
+    const cam = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (run !== scanRun) return cam.getTracks().forEach(t => t.stop());
+    stream = cam; const v = $('video'); v.srcObject = cam; await v.play();
+    step = 'reader'; await loadReader();
+    if (run !== scanRun) return;
+    $('scanMsg').textContent = 'Hold the barcode inside the box, about a hand away.';
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    let last = '';
+    while (run === scanRun) {
+      if (v.videoWidth) {
+        const k = Math.min(1, 1280 / v.videoWidth); cv.width = v.videoWidth * k; cv.height = v.videoHeight * k;
+        cx.drawImage(v, 0, 0, cv.width, cv.height);
+        const hit = (await ZXingWASM.readBarcodes(cx.getImageData(0, 0, cv.width, cv.height), { formats: FORMATS, maxNumberOfSymbols: 1 }))[0];
+        if (run !== scanRun) return;
+        if (hit && hit.text === last) { $('scanDlg').close(); return findCode(hit.text, hit.format); } // two matching reads in a row
+        last = hit ? hit.text : '';
+      }
+      await new Promise(r => setTimeout(r, 120));
+    }
+  } catch (e) {
+    if (run !== scanRun) return;
+    console.error(e); stopCam(); $('cam').hidden = true;
+    $('scanMsg').textContent = step === 'reader' ? 'The barcode reader did not load. Check your connection, or type the number below.'
+      : e && e.name === 'NotAllowedError' ? 'Camera access is off for Fuelbook. Allow it and try again, or type the number below.'
+      : 'The camera is not available. Type the number below.';
+  }
+}
+$('scan').onclick = openScan;
+$('scanDlg').addEventListener('close', stopCam);
+document.addEventListener('visibilitychange', () => { if (document.hidden && $('scanDlg').open) $('scanDlg').close(); });
+$('scanForm').addEventListener('submit', e => {
+  e.preventDefault(); const c = $('code').value.replace(/\D/g, '');
+  if (![8, 12, 13, 14].includes(c.length)) return toast('Enter all 8, 12 or 13 digits');
+  if (!validCode(c) && !(c.length === 8 && validCode(expandE(c)))) return toast('That number has a typo. Check the digits.');
+  $('scanDlg').close(); findCode(c, c.length === 8 && !validCode(c) ? 'UPCE' : '');
+});
+const validCode = c => !!c && [...c].reverse().reduce((a, d, i) => a + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
+// Short UPC-E codes stand for a full 12-digit UPC.
+function expandE(c) {
+  if (c.length !== 8) return c;
+  const [n, a, b, d, e, f, x, k] = c;
+  return n + (x < 3 ? a + b + x + '0000' + d + e + f : x === '3' ? a + b + d + '00000' + e + f : x === '4' ? a + b + d + e + '00000' + f : a + b + d + e + f + '0000' + x) + k;
+}
+const bare = c => String(c || '').replace(/\D/g, '').replace(/^0+/, '');
+async function usdaCode(code) {
+  const b = bare(code), q = [...new Set([12, 13, 14].map(n => b.padStart(n, '0')))].join(' ');
+  return (await usda(q, 'Branded', false, f => bare(f.gtinUpc) === b))[0];
+}
+async function offCode(code) { // Open Food Facts: free, no key needed
+  const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,brands,serving_size,serving_quantity,nutriments`, { signal: AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined });
+  if (res.status === 404) return; if (!res.ok) throw Object.assign(new Error('lookup'), { status: res.status });
+  const p = (await res.json()).product; if (!p) return;
+  const n = p.nutriments || {}, g = num(p.serving_quantity), name = p.product_name || p.product_name_en, keys = { cal: 'energy-kcal', pro: 'proteins', carb: 'carbohydrates', fat: 'fat' };
+  const suffix = n['energy-kcal_100g'] != null ? '_100g' : n['energy-kcal_serving'] != null ? '_serving' : ''; if (!name || !suffix) return;
+  const out = { name: tidy(name), brand: tidy(String(p.brands || '').split(',')[0]), servG: g, servTxt: String(p.serving_size || '').replace(/^\s*[\d.]+\s*(g|ml)\s*$/i, '').replace(/\s*\(?\s*[\d.]+\s*(g|ml)\s*\)?\s*$/i, '').trim(), basis: suffix === '_serving' || g ? 'serv' : '100g' };
+  for (const k of MAC) out[k] = num(n[keys[k] + suffix]) * (suffix === '_100g' && g ? g / 100 : 1);
+  return out;
+}
+async function findCode(code, format) {
+  if (/UPC-?E/i.test(format)) code = expandE(code);
+  const id = ++searchId, box = $('results');
+  $('lookup').disabled = $('scan').disabled = true; $('lookup').textContent = 'Looking up…'; box.hidden = true;
+  const [u, o] = await Promise.allSettled([usdaCode(code), offCode(code)]);
+  if (id !== searchId) return;
+  resetLookup();
+  const f = u.value || o.value;
+  if (f) return useFood(f, `From ${u.value ? 'USDA' : 'Open Food Facts'}. Check it against the label.`);
+  const failed = [u, o].filter(x => x.status === 'rejected');
+  box.innerHTML = `<p class="note" role="status">${navigator.onLine === false ? 'You are offline. Type the numbers in, or scan again later.'
+    : failed.length === 2 ? 'Lookup failed. Try again, or type in the label.'
+    : u.status === 'rejected' && !state.settings.key ? 'Not found in Open Food Facts, and the USDA demo key is out of lookups. Add a free USDA key in Settings, or type in the label.'
+    : `No match for ${esc(code)}. Type in the label and tick Save as a meal to reuse it.`}</p>`;
+  box.hidden = false;
+}
 
 // ---------- recents, meals, delete ----------
 $('logBtn').onclick = () => { openLog(); $('qName').focus(); };
