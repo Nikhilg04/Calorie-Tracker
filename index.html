@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fuelbook</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0E1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fuelbook">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#0E1116;--card:#161C25;--card2:#1D2530;--line:#26303D;--paper:#EDE8DD;--mut:#9AA3B1;
+--cal:#F2B33D;--pro:#6FCF8E;--carb:#7FB2E5;--fat:#E58C7F;--bad:#EE7468;--r:14px;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{background:var(--ink);color:var(--paper);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100%}
+body{padding:env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 90px)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--cal);outline-offset:2px}
+.wrap{max-width:480px;margin:0 auto;padding:14px 16px}
+header{display:flex;align-items:center;justify-content:space-between;padding:4px 0 12px}
+h1{font-weight:800;letter-spacing:.12em;font-size:15px}
+h1 span{color:var(--cal)}
+.mut{color:var(--mut);font-size:13px}
+.gear{background:none;border:none;color:var(--mut);font-size:22px;width:44px;height:44px;margin-right:-10px}
+.hero,.mcard,.entry{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.hero{padding:18px;margin-bottom:12px}
+.big{font-size:46px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;margin:2px 0;color:var(--cal)}
+.big.over{color:var(--bad)}
+.mut b{color:var(--paper);font-weight:600}
+.bar{height:7px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:12px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:var(--c,var(--cal));transition:width .3s}
+.bar i.over{background:var(--bad)}
+.macros{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.mcard{padding:12px}
+.mcard .bar{height:4px;margin-top:6px}
+.mval{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--c)}
+.mval small{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;margin-bottom:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:99px;font-size:14px;padding:9px 14px;max-width:220px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}
+.btn{border:1px solid var(--line);border-radius:var(--r);font-size:15px;font-weight:700;padding:13px;background:var(--card2)}
+.btn.primary{background:var(--cal);border-color:var(--cal);color:#181206}
+.btn:disabled{opacity:.55}
+h2{font-size:14px;font-weight:600;color:var(--mut);margin:20px 0 8px}
+.entry{display:flex;align-items:center;gap:8px;padding:9px 4px 9px 12px;margin-bottom:7px}
+.entry.flat{padding-right:12px}
+.en{flex:1;min-width:0;text-align:left;background:none;border:none}
+.nm{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.mt{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ec{font-weight:700;color:var(--cal);font-variant-numeric:tabular-nums}
+.good{color:var(--pro)}.bad{color:var(--bad)}
+.x{background:none;border:none;color:var(--mut);font-size:20px;width:40px;height:40px;flex:none}
+.empty{color:var(--mut);font-size:14px;text-align:center;padding:18px 0}
+details summary{list-style:none;cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+dialog{border:1px solid var(--line);border-bottom:none;background:var(--card);color:var(--paper);width:100%;max-width:480px;margin:auto auto 0;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:90dvh;overflow-y:auto;overscroll-behavior:contain}
+dialog::backdrop{background:rgba(5,8,12,.72)}
+dialog h2{font-size:18px;color:var(--paper);margin:0 0 14px}
+.f{display:block;margin-bottom:11px;font-size:13px;color:var(--mut)}
+.f input,.f select{display:block;width:100%;margin-top:4px;background:var(--ink);border:1px solid var(--line);border-radius:10px;color:var(--paper);font-size:16px;padding:11px 10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:end}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:11px}
+.seg button{border:none;background:none;border-radius:8px;padding:9px;font-size:14px;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--card2);color:var(--paper);font-weight:600}
+.ck{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:15px}
+.ck input{width:21px;height:21px;accent-color:var(--cal)}
+.preview{background:var(--ink);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mut);margin-bottom:6px;font-variant-numeric:tabular-nums}
+.preview b{color:var(--cal)}
+.search{width:100%;margin-bottom:11px;color:var(--carb)}
+#results{margin-bottom:11px;max-height:42dvh;overflow-y:auto}
+.res{display:block;width:100%;text-align:left;background:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:6px}
+.note{font-size:14px;color:var(--mut);margin-bottom:11px}
+.note a{color:var(--carb)}
+.foot{display:grid;grid-template-columns:1fr 2fr;gap:9px;margin-top:8px}
+.toast{position:fixed;inset:auto 0 calc(env(safe-area-inset-bottom) + 20px);width:max-content;max-width:92vw;margin:0 auto;background:var(--card2);border:1px solid var(--line);color:var(--paper);font-size:14px;padding:10px 16px;border-radius:12px}
+.toast button{background:none;border:none;color:var(--cal);font-weight:700;padding:4px 0 4px 14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div><h1>FUEL<span>BOOK</span></h1><div class="mut" id="week"></div></div>
+    <button class="gear" id="gear" aria-label="Settings">&#9881;&#xFE0E;</button></header>
+  <p class="note" id="installTip" hidden>To install: tap Share, then <b>Add to Home Screen</b>. Do this before you start logging, because the installed app keeps its own separate log.</p>
+  <section class="hero">
+    <div class="mut" id="heroLbl">Calories left this week</div>
+    <div class="big" id="remain"></div><div class="mut" id="heroSub"></div>
+    <div class="bar"><i id="calBar"></i></div>
+  </section>
+  <section class="macros" id="macros"></section>
+  <div class="chips" id="chips" aria-label="Recent foods"></div>
+  <div class="row"><button class="btn primary" id="logBtn">+ Log food</button><button class="btn" id="mealsBtn">Saved meals</button></div>
+  <h2>This week</h2><div id="entries"></div>
+  <div id="queueWrap" hidden><h2>Queued for next week</h2><div id="queue"></div></div>
+  <div id="pastWrap" hidden><h2>Past weeks</h2><div id="past"></div></div>
+</div>
+
+<dialog id="logDlg" aria-labelledby="logTitle"><form id="logForm" autocomplete="off">
+  <h2 id="logTitle">Log food</h2>
+  <label class="f">Food<input id="qName" placeholder="Chicken thigh, cooked" enterkeyhint="search" maxlength="120"></label>
+  <button type="button" class="btn search" id="lookup">Look up nutrition</button>
+  <div id="results" hidden></div>
+  <div class="seg"><button type="button" data-basis="serv">Per serving</button><button type="button" data-basis="100g">Per 100 g</button></div>
+  <div class="note" id="servNote" hidden></div>
+  <div class="g4">
+    <label class="f">Calories<input id="qCal" inputmode="decimal" placeholder="0"></label>
+    <label class="f">Protein g<input id="qPro" inputmode="decimal" placeholder="0"></label>
+    <label class="f">Carbs g<input id="qCarb" inputmode="decimal" placeholder="0"></label>
+    <label class="f">Fat g<input id="qFat" inputmode="decimal" placeholder="0"></label>
+  </div>
+  <div id="amtWrap">
+    <label class="f"><span id="amtLbl"></span><input id="qAmt" inputmode="decimal"></label>
+    <div class="preview" id="preview" aria-live="polite"></div>
+    <label class="ck"><input type="checkbox" id="qNext">Log to next week instead</label>
+    <label class="ck"><input type="checkbox" id="qSave">Save as a meal</label>
+  </div>
+  <div class="foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" id="logGo">Log it</button></div>
+</form></dialog>
+
+<dialog id="mealsDlg" aria-labelledby="mealsTitle">
+  <h2 id="mealsTitle">Saved meals</h2><div id="meals"></div>
+  <div class="foot"><button class="btn" data-close>Close</button><button class="btn" id="addMeal">Add a meal</button></div>
+</dialog>
+
+<dialog id="setDlg" aria-labelledby="setTitle"><form id="setForm" autocomplete="off">
+  <h2 id="setTitle">Settings</h2>
+  <div class="g2">
+    <label class="f">Weekly calories<input id="sBudget" inputmode="numeric"></label>
+    <label class="f">Weekly protein (g)<input id="sPro" inputmode="numeric" placeholder="Optional"></label>
+    <label class="f">Weekly carbs (g)<input id="sCarb" inputmode="numeric" placeholder="Optional"></label>
+    <label class="f">Weekly fat (g)<input id="sFat" inputmode="numeric" placeholder="Optional"></label>
+  </div>
+  <label class="f">Week starts on<select id="sStart"><option value="0">Sunday<option value="1">Monday<option value="2">Tuesday<option value="3">Wednesday<option value="4">Thursday<option value="5">Friday<option value="6">Saturday</select></label>
+  <label class="f">Food lookup key<input id="sKey" autocapitalize="off" spellcheck="false" placeholder="Using the shared demo key"></label>
+  <p class="note">The demo key allows only a few lookups a day. <a href="https://fdc.nal.usda.gov/api-key-signup.html" target="_blank" rel="noopener">Get a free USDA key</a> and paste it here. It stays on this phone.</p>
+  <div class="foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Save settings</button></div>
+  <h2 style="margin-top:22px">Backup</h2>
+  <p class="note">Your log lives only on this phone. Deleting the app deletes the log, so save a backup now and then.</p>
+  <div class="g2"><button type="button" class="btn" id="backup">Save backup</button><button type="button" class="btn" id="restore">Restore</button></div>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</form></dialog>
+
+<div class="toast" id="toast" popover="manual" role="status"><span id="toastMsg"></span><button id="toastAct" hidden></button></div>
+<script src="app.js"></script>
+</body>
+</html>
