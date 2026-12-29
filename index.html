@@ -131,7 +131,7 @@ dialog h2{font-size:18px;color:var(--paper);margin:0 0 14px}
 </form></dialog>
 
 <dialog id="scanDlg" aria-labelledby="scanTitle"><form id="scanForm" autocomplete="off">
-  <h2 id="scanTitle">Scan barcode</h2>
+  <h2 id="scanTitle" tabindex="-1" autofocus style="outline:none">Scan barcode</h2>
   <div class="cam" id="cam"><video id="video" playsinline muted></video></div>
   <p class="note" id="scanMsg" role="status"></p>
   <label class="f">Or type the number under the barcode<input id="code" inputmode="numeric" maxlength="20"></label>
